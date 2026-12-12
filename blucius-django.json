@@ -1,0 +1,23 @@
+
+{
+    "project": {
+        "name": "My Django Project",
+        "slug": "my_django_project",
+        "description": "A Django web application.",
+        "author": "Your Name"
+    },
+    "database": {
+        "default": "sqlite",
+        "options": [
+            "sqlite",
+            "postgresql",
+            "mysql"
+        ]
+    },
+    "features": {
+        "accounts": true,
+        "docker": false,
+        "api": false,
+        "celery": false
+    }
+}

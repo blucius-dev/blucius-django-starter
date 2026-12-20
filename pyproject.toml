@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "blucius-django-starter"
+version = "0.1.0"
+description = "A lightweight custom Django project generator."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+authors = [
+    { name = "Blessings Lucius" }
+]
+dependencies = []
+
+[project.scripts]
+blucius-django = "generator.cli:main"
+
+[tool.setuptools]
+packages = ["generator", "generator.resources"]
+include-package-data = false
+
+[tool.setuptools.package-data]
+"generator.resources" = [
+    "blucius-django.json",
+    "template/*",
+    "template/.*",
+    "template/**/*",
+    "template/**/.*",
+]

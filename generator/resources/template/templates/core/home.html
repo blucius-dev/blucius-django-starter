@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+
+{% block title %}Home | __PROJECT_NAME__{% endblock %}
+
+{% block content %}
+<section class="hero">
+    <div class="container">
+        <h1>Welcome to __PROJECT_NAME__</h1>
+
+        <p>
+            __PROJECT_DESCRIPTION__
+        </p>
+
+        {% if user.is_authenticated %}
+            <p>Welcome back, {{ user.username }}!</p>
+        {% else %}
+            <div class="hero-actions">
+                <a href="{% url 'accounts:register' %}" class="btn btn-primary">
+                    Get Started
+                </a>
+
+                <a href="{% url 'accounts:login' %}" class="btn btn-secondary">
+                    Sign In
+                </a>
+            </div>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}

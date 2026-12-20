@@ -1,0 +1,21 @@
+[project]
+name = "__PROJECT_SLUG__"
+version = "0.1.0"
+description = "__PROJECT_DESCRIPTION__"
+requires-python = ">=3.10"
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings.development"
+python_files = ["test_*.py", "*_tests.py", "tests.py"]
+
+[tool.ruff]
+line-length = 88
+target-version = "py310"
+
+[tool.ruff.lint]
+select = [
+    "E",
+    "F",
+    "I",
+    "UP",
+]

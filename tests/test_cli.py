@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from generator.cli import generate_slug, main
+from generator.cli import generate_slug, main, get_default_output_dir
 
 
 class TestSlugGeneration(unittest.TestCase):
@@ -57,6 +57,7 @@ class TestCLI(unittest.TestCase):
         with contextlib.redirect_stdout(output):
             result = main([
                 "new",
+                "--no-input",
                 "CLI Test Project",
                 "--output-dir",
                 str(self.output_dir),
@@ -76,6 +77,7 @@ class TestCLI(unittest.TestCase):
         with contextlib.redirect_stderr(error_output):
             result = main([
                 "new",
+                "--no-input",
                 "Existing Project",
                 "--output-dir",
                 str(self.output_dir),
@@ -91,6 +93,7 @@ class TestCLI(unittest.TestCase):
         with contextlib.redirect_stderr(error_output):
             result = main([
                 "new",
+                "--no-input",
                 "Missing Config Project",
                 "--config",
                 str(missing_config),
@@ -104,7 +107,7 @@ class TestCLI(unittest.TestCase):
     def test_interactive_project_name(self):
         output = io.StringIO()
 
-        with patch("builtins.input", return_value="Interactive Test"):
+        with patch("builtins.input", side_effect=["Interactive Test", "", "", ""]):
             with contextlib.redirect_stdout(output):
                 result = main([
                     "new",
@@ -116,6 +119,30 @@ class TestCLI(unittest.TestCase):
         self.assertTrue(
             (self.output_dir / "interactive_test").is_dir()
         )
+
+
+class TestDefaultOutputDirectory(unittest.TestCase):
+
+    def test_source_repository_uses_parent_directory(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "blucius-django-starter"
+            (root / "generator" / "resources" / "template").mkdir(parents=True)
+            (root / "pyproject.toml").touch()
+
+            fake_file = root / "generator" / "cli.py"
+            with patch("generator.cli.__file__", str(fake_file)):
+                self.assertEqual(get_default_output_dir(), root.parent)
+
+    def test_installed_package_uses_current_directory(self):
+        with tempfile.TemporaryDirectory() as temp:
+            package_root = Path(temp) / "site-packages"
+            package_root.mkdir()
+            expected = Path(temp) / "working-directory"
+
+            fake_file = package_root / "generator" / "cli.py"
+            with patch("generator.cli.__file__", str(fake_file)):
+                with patch("generator.cli.Path.cwd", return_value=expected):
+                    self.assertEqual(get_default_output_dir(), expected)
 
 
 if __name__ == "__main__":

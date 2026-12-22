@@ -26,12 +26,59 @@ def generate_slug(name: str) -> str:
     return validate_project_slug(slug)
 
 
-def create_project(name: str, config_path: Path, output_dir: Path) -> Path:
+
+def prompt_database(default: str, options: list[str]) -> str:
+    """Prompt the user to select a database."""
+
+    choices = {
+        str(index): database
+        for index, database in enumerate(options, start=1)
+    }
+
+    print("\nSelect your database:")
+
+    for number, database in choices.items():
+        label = database.capitalize()
+
+        if database == default:
+            label += " (default)"
+
+        print(f"  {number}. {label}")
+
+    default_number = next(
+        number for number, database in choices.items()
+        if database == default
+    )
+
+    while True:
+        choice = input(
+            f"\nEnter your choice [{default_number}]: "
+        ).strip()
+
+        if not choice:
+            return default
+
+        if choice in choices:
+            return choices[choice]
+
+        print("Invalid choice. Please select a listed number.")
+
+
+
+def prompt_text(label: str, default: str) -> str:
+    """Prompt for text while allowing the configured default."""
+    while True:
+        value = input(f"{label} [{default}]: ").strip()
+        if not value:
+            return default
+        return value
+
+
+
+def create_project(name: str, config: dict, output_dir: Path) -> Path:
     """Validate project details and generate the Django project."""
 
     name = validate_project_name(name)
-    config = load_config(config_path)
-
     slug = generate_slug(name)
 
     context = {
@@ -39,6 +86,7 @@ def create_project(name: str, config_path: Path, output_dir: Path) -> Path:
         "project_slug": slug,
         "project_description": config["project"]["description"],
         "author_name": config["project"]["author"],
+        "database_engine": config["database"]["default"],
     }
 
     destination = Path(output_dir).expanduser().resolve() / slug
@@ -75,16 +123,22 @@ def main(argv=None) -> int:
     )
 
     new_parser.add_argument(
+        "--no-input",
+        action="store_true",
+        help="Use configuration defaults without interactive prompts.",
+    )
+
+    new_parser.add_argument(
         "--config",
         type=Path,
-        default=DEFAULT_CONFIG,
+        default=None,
         help="Path to the generator configuration file.",
     )
 
     new_parser.add_argument(
         "--output-dir",
         type=Path,
-        default=Path.cwd(),
+        default=get_default_output_dir(),
         help="Directory where the project will be created.",
     )
 
@@ -94,14 +148,38 @@ def main(argv=None) -> int:
         name = args.name
 
         if not name:
+            if args.no_input:
+                raise ValueError(
+                    "Project name is required when using --no-input."
+                )
+
             name = input("Enter your project name: ").strip()
 
         if not name:
             raise ValueError("Project name cannot be empty.")
 
+        config_path = args.config or DEFAULT_CONFIG
+        config = load_config(config_path)
+
+        interactive = not args.no_input and args.config is None
+
+        if interactive:
+            config["project"]["description"] = prompt_text(
+                "Project description",
+                config["project"]["description"],
+            )
+            config["project"]["author"] = prompt_text(
+                "Author name",
+                config["project"]["author"],
+            )
+            config["database"]["default"] = prompt_database(
+                config["database"]["default"],
+                config["database"]["options"],
+            )
+
         destination = create_project(
             name=name,
-            config_path=args.config,
+            config=config,
             output_dir=args.output_dir,
         )
 
@@ -119,6 +197,22 @@ def main(argv=None) -> int:
     except (ValueError, FileNotFoundError, FileExistsError, OSError) as error:
         print(f"\nError: {error}", file=sys.stderr)
         return 1
+
+
+def get_default_output_dir() -> Path:
+    """Determine the default directory for generated projects."""
+
+    package_root = Path(__file__).resolve().parent.parent
+
+    is_source_repository = (
+        (package_root / "pyproject.toml").is_file()
+        and (package_root / "generator" / "resources" / "template").is_dir()
+    )
+
+    if is_source_repository:
+        return package_root.parent
+
+    return Path.cwd()
 
 
 if __name__ == "__main__":

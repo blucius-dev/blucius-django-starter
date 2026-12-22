@@ -58,6 +58,7 @@ def render_filename(filename: str, context: dict) -> str:
 def create_environment_file(
     project_dir: Path,
     secret_key: str,
+    database_engine: str,
 ) -> None:
     """Create a secure .env file from .env.example."""
 
@@ -70,20 +71,70 @@ def create_environment_file(
     content = example_file.read_text(encoding="utf-8")
     lines = content.splitlines()
 
-    secret_lines = [
-        index
-        for index, line in enumerate(lines)
-        if line.startswith("DJANGO_SECRET_KEY=")
-    ]
+    for key, value in (
+        ("DJANGO_SECRET_KEY", secret_key),
+        ("DB_ENGINE", database_engine),
+    ):
+        matching_lines = [
+            index
+            for index, line in enumerate(lines)
+            if line.startswith(f"{key}=")
+        ]
 
-    if len(secret_lines) != 1:
-        raise ValueError(
-            ".env.example must contain exactly one DJANGO_SECRET_KEY entry."
-        )
+        if key == "DJANGO_SECRET_KEY" and len(matching_lines) != 1:
+            raise ValueError(
+                ".env.example must contain exactly one DJANGO_SECRET_KEY entry."
+            )
 
-    lines[secret_lines[0]] = f"DJANGO_SECRET_KEY={secret_key}"
+        if len(matching_lines) > 1:
+            raise ValueError(
+                f".env.example must not contain duplicate {key} entries."
+            )
+
+        if matching_lines:
+            lines[matching_lines[0]] = f"{key}={value}"
 
     environment_file.write_text(
+        "\n".join(lines) + "\n",
+        encoding="utf-8",
+    )
+
+
+
+def configure_database_requirements(
+    project_dir: Path,
+    database_engine: str,
+) -> None:
+    """Add the driver required by the selected database."""
+
+    drivers = {
+        "postgresql": "psycopg[binary]>=3.2,<4",
+        "mysql": "mysqlclient>=2.2,<3",
+    }
+
+    requirement = drivers.get(database_engine)
+
+    if requirement is None:
+        if database_engine == "sqlite":
+            return
+        raise ValueError(
+            f"Unsupported database engine: {database_engine}"
+        )
+
+    requirements_file = project_dir / "requirements" / "base.txt"
+
+    if not requirements_file.is_file():
+        raise FileNotFoundError(
+            f"Requirements file not found: {requirements_file}"
+        )
+
+    content = requirements_file.read_text(encoding="utf-8")
+    lines = content.splitlines()
+
+    if requirement not in lines:
+        lines.append(requirement)
+
+    requirements_file.write_text(
         "\n".join(lines) + "\n",
         encoding="utf-8",
     )
@@ -202,6 +253,12 @@ def build_project(
         create_environment_file(
             staging_dir,
             context["secret_key"],
+            context.get("database_engine", "sqlite"),
+        )
+
+        configure_database_requirements(
+            staging_dir,
+            context.get("database_engine", "sqlite"),
         )
 
         staging_dir.rename(destination)

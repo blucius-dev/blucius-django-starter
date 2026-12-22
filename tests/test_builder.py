@@ -115,6 +115,13 @@ class TestProjectBuilding(unittest.TestCase):
         (self.template_dir / ".env.example").write_text(
             "DJANGO_SECRET_KEY=\n"
             "DJANGO_SETTINGS_MODULE=config.settings.development\n"
+            "DB_ENGINE=sqlite\n"
+        )
+
+        requirements_dir = self.template_dir / "requirements"
+        requirements_dir.mkdir()
+        (requirements_dir / "base.txt").write_text(
+            "Django>=5.2,<5.3\n"
         )
 
         (self.template_dir / "binary.dat").write_bytes(
@@ -140,6 +147,46 @@ class TestProjectBuilding(unittest.TestCase):
 
         self.assertEqual(result, self.destination)
         self.assertTrue(self.destination.is_dir())
+
+    def test_sqlite_database_configuration(self):
+        self.context["database_engine"] = "sqlite"
+
+        build_project(self.template_dir, self.destination, self.context)
+
+        env = (self.destination / ".env").read_text()
+        requirements = (
+            self.destination / "requirements" / "base.txt"
+        ).read_text()
+
+        self.assertIn("DB_ENGINE=sqlite", env)
+        self.assertNotIn("psycopg", requirements)
+        self.assertNotIn("mysqlclient", requirements)
+
+    def test_postgresql_database_configuration(self):
+        self.context["database_engine"] = "postgresql"
+
+        build_project(self.template_dir, self.destination, self.context)
+
+        env = (self.destination / ".env").read_text()
+        requirements = (
+            self.destination / "requirements" / "base.txt"
+        ).read_text()
+
+        self.assertIn("DB_ENGINE=postgresql", env)
+        self.assertIn("psycopg[binary]", requirements)
+
+    def test_mysql_database_configuration(self):
+        self.context["database_engine"] = "mysql"
+
+        build_project(self.template_dir, self.destination, self.context)
+
+        env = (self.destination / ".env").read_text()
+        requirements = (
+            self.destination / "requirements" / "base.txt"
+        ).read_text()
+
+        self.assertIn("DB_ENGINE=mysql", env)
+        self.assertIn("mysqlclient", requirements)
 
     def test_replace_placeholders_in_generated_files(self):
         build_project(
